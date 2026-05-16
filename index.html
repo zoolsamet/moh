@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a1628">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="نظام العهدة">
+<title>نظام العهدة</title>
+<link rel="manifest" id="pwa-manifest">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+  :root {
+    --bg-main: #060d1a; --bg-card: #0d1b31; --bg-input: #122543;
+    --text-main: #f8fafc; --text-muted: #94a3b8; --border-color: #1e3a66;
+    --primary: #3b82f6; --green: #10b981; --red: #ef4444; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: 'Tajawal', sans-serif; margin: 0; padding: 0; user-select: none; }
+  body { background-color: var(--bg-main); color: var(--text-main); direction: rtl; padding-bottom: 70px; }
+  .hidden { display: none !important; }
+  
+  /* شاشة تسجيل الدخول */
+  .auth-container { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+  .auth-card { background: var(--bg-card); border: 1px solid var(--border-color); padding: 30px; border-radius: 16px; width: 100%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+  .auth-title { text-align: center; font-size: 1.5rem; font-weight: 700; margin-bottom: 25px; color: var(--text-main); }
+  .form-group { margin-bottom: 20px; }
+  .form-group label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; }
+  .form-group input, .form-group select { width: 100%; padding: 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 1rem; }
+  .form-group input:focus { border-color: var(--primary); outline: none; }
+  .btn-action { width: 100%; padding: 14px; background: var(--primary); border: none; border-radius: 8px; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.2s; }
+  .btn-action:hover { opacity: 0.9; }
+  .btn-danger { background: var(--red); }
+  .error-msg { color: var(--red); font-size: 0.85rem; margin-top: 10px; display: none; text-align: center; }
+  .error-msg.show { display: block; }
+
+  /* الهيكل العام للتطبيق */
+  .app-header { background: var(--bg-card); padding: 15px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+  .user-info { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 35px; height: 35px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  
+  /* القائمة الجانبية والمحتوى */
+  .main-layout { display: flex; min-height: calc(100vh - 140px); }
+  .sidebar { width: 260px; background: var(--bg-card); border-left: 1px solid var(--border-color); padding: 20px 10px; }
+  .sb-item { display: flex; align-items: center; gap: 12px; padding: 12px 15px; border-radius: 8px; cursor: pointer; margin-bottom: 8px; color: var(--text-muted); transition: 0.2s; }
+  .sb-item:hover, .sb-item.active { background: var(--bg-input); color: #fff; }
+  .content-area { flex: 1; padding: 25px; }
+  .page-section { display: none; }
+  .page-section.active { display: block; }
+
+  /* لوحة العدادات والبطاقات */
+  .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, min-width(220px), 1fr); gap: 20px; margin-bottom: 30px; }
+  .stat-card { background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; display: flex; align-items: center; gap: 15px; }
+  .stat-icon { font-size: 2rem; padding: 10px; border-radius: 10px; background: var(--bg-input); }
+  .stat-details h4 { font-size: 0.85rem; color: var(--text-muted); }
+  .stat-details p { font-size: 1.4rem; font-weight: 700; margin-top: 5px; }
+
+  /* جداول البيانات */
+  .table-container { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; overflow-x: auto; margin-top: 20px; }
+  table { width: 100%; border-collapse: collapse; text-align: right; font-size: 0.9rem; }
+  th, td { padding: 14px 16px; border-bottom: 1px solid var(--border-color); }
+  th { background: var(--bg-input); color: var(--text-muted); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+  .td-bp { color: var(--green); font-weight: bold; }
+  .td-bn { color: var(--red); font-weight: bold; }
+
+  /* نافذة الحوار (Modal) */
+  .modal-overlay { position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 1000; display: none; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: var(--bg-card); border: 1px solid var(--border-color); padding: 25px; border-radius: 16px; width: 100%; max-width: 450px; }
+
+  @media(max-width: 768px) {
+    .main-layout { flex-direction: column; }
+    .sidebar { width: 100%; display: flex; overflow-x: auto; padding: 10px; gap: 10px; }
+    .sb-item { margin-bottom: 0; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<div id="auth-screen" class="auth-container">
+  <div class="auth-card">
+    <div class="auth-title">🔐 تسجيل الدخول للنظام</div>
+    <div class="form-group">
+      <label>البريد الإلكتروني</label>
+      <input type="email" id="auth-email" placeholder="name@company.com">
+    </div>
+    <div class="form-group">
+      <label>كلمة المرور</label>
+      <input type="password" id="auth-password" placeholder="••••••••">
+    </div>
+    <button id="login-btn" class="btn-action" onclick="window.doLogin()">دخول</button>
+    <div id="auth-error" class="error-msg"></div>
+  </div>
+</div>
+
+<div id="app-wrap" class="hidden">
+  <header class="app-header">
+    <div class="user-info">
+      <div id="tb-avatar" class="avatar">-</div>
+      <div>
+        <h3 id="tb-username">—</h3>
+        <span id="tb-role-lbl" style="font-size: 0.75rem; color: var(--text-muted);">—</span>
+      </div>
+    </div>
+    <div>
+      <span id="tb-date" style="font-size: 0.85rem; color: var(--text-muted); margin-left: 15px;">—</span>
+      <button onclick="window.doLogout()" style="background: none; border: none; color: var(--red); cursor: pointer; font-size: 0.9rem; font-weight: bold;">🚪 خروج</button>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <aside class="sidebar" id="app-sidebar">
+      </aside>
+
+    <main class="content-area">
+      
+      <section id="pg-dash" class="page-section">
+        <div class="dash-grid" id="dash-cards-container">
+          <div class="stat-card">
+            <div class="stat-icon" style="color: var(--primary);">📥</div>
+            <div class="stat-details"><h4>إجمالي المستلم</h4><p id="ds-received">0.00</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="color: var(--amber);">📤</div>
+            <div class="stat-details"><h4>إجمالي المسلّم والمصروف</h4><p id="ds-spent">0.00</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="color: var(--green);">💰</div>
+            <div class="stat-details"><h4>الرصيد المتاح الحالي</h4><p id="ds-net">0.00</p></div>
+          </div>
+        </div>
+        
+        <div style="margin-top: 25px; display: flex; gap: 15px;">
+          <button class="btn-action" onclick="window.switchPageFromBtn('pg-meters')" style="background: var(--primary); flex: 1;">📏 حركة أمتار جديدة</button>
+          <button class="btn-action" onclick="window.switchPageFromBtn('pg-custody')" style="background: var(--green); flex: 1;">📥 حركة عهدة جديدة</button>
+          <button class="btn-action" onclick="window.switchPageFromBtn('pg-expense')" style="background: var(--amber); flex: 1;">💸 تسجيل مصروف جديد</button>
+        </div>
+      </section>
+
+      <section id="pg-meters" class="page-section">
+        <div class="auth-card" style="max-width: 100%;">
+          <div class="auth-title">📏 تسجيل سند أمتار جديد</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div class="form-group"><label>التاريخ</label><input type="date" id="m-date"></div>
+            <div class="form-group"><label>الوقت</label><input type="time" id="m-time"></div>
+            <div class="form-group"><label>رقم السند/المرجع</label><input type="text" id="m-ref" placeholder="اختياري"></div>
+            <div class="form-group"><label>رقم اللوحة</label><input type="text" id="m-plate" placeholder="أدخل رقم لوحة الشاحنة"></div>
+            <div class="form-group"><label>عدد الأمتار</label><input type="number" id="m-meters" step="0.01" placeholder="0.00"></div>
+            <div class="form-group"><label>البيان / الوصف</label><input type="text" id="m-desc" placeholder="قراءة أمتار"></div>
+          </div>
+          <div class="form-group"><label>ملاحظات إضافية</label><input type="text" id="m-notes" placeholder="أي تفاصيل أخرى..."></div>
+          <button class="btn-action" onclick="window.addMeter()">💾 حفظ السند والتحديث اللحظي</button>
+        </div>
+      </section>
+
+      <section id="pg-custody" class="page-section">
+        <div class="auth-card" style="max-width: 100%;">
+          <div class="auth-title">📥 إدارة حركات العهدة النقدية</div>
+          <div style="display: flex; gap: 20px; margin-bottom: 20px; justify-content: center;">
+            <label><input type="radio" name="custody_type" value="r" checked onclick="window._cType='r'"> 📥 استلام عهدة (سيولة واردة)</label>
+            <label><input type="radio" name="custody_type" value="d" onclick="window._cType='d'"> 📤 تسليم عهدة (سيولة صادرة)</label>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div class="form-group"><label>التاريخ</label><input type="date" id="c-date"></div>
+            <div class="form-group"><label>رقم السند / المرجع</label><input type="text" id="c-ref" placeholder="اختياري"></div>
+            <div class="form-group"><label>المبلغ (ريال)</label><input type="number" id="c-amount" step="0.01" placeholder="0.00"></div>
+            <div class="form-group"><label>طريقة التمويل</label>
+              <select id="c-paymethod" onchange="window._cPayMethod=this.value">
+                <option value="cash">💵 نقداً في الصندوق</option>
+                <option value="transfer">💳 تحويل بنكي</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label>البيان / التفاصيل</label><input type="text" id="c-desc" placeholder="مثال: استلام سيولة لتغذية الصندوق"></div>
+          <div class="form-group"><label>ملاحظات</label><input type="text" id="c-notes" placeholder="ملاحظات..."></div>
+          <button class="btn-action" style="background: var(--green);" onclick="window.addCustody()">💾 حفظ عملية العهدة</button>
+        </div>
+      </section>
+
+      <section id="pg-expense" class="page-section">
+        <div class="auth-card" style="max-width: 100%;">
+          <div class="auth-title">💸 تسجيل مصروف تشغيلي جديد</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div class="form-group"><label>التاريخ</label><input type="date" id="e-date"></div>
+            <div class="form-group"><label>نوع المصروف</label>
+              <select id="e-select-type" onchange="window.handleExpenseTypeChange(this.value)">
+                <option value="fuel">⛽ وقود شاحنات</option>
+                <option value="food">🍱 وجبات عمال</option>
+                <option value="water">💧 مياه وعصائر</option>
+                <option value="tools">🔧 قطع غيار وأدوات</option>
+                <option value="trans">🚗 مصاريف نقل شحن</option>
+                <option value="other">📦 أخرى / نثريات متنوعة</option>
+                <option value="custom">✏️ إضافة نوع مصروف مخصص...</option>
+              </select>
+            </div>
+            <div class="form-group hidden" id="e-custom-group"><label>اسم المصروف المخصص</label><input type="text" id="e-custom-type" placeholder="مثال: صيانة إضاءة"></div>
+            <div class="form-group"><label>رقم الفاتورة / المرجع</label><input type="text" id="e-ref" placeholder="رقم الفاتورة الضريبية"></div>
+            <div class="form-group"><label>المبلغ الشامل للضريبة (ريال)</label><input type="number" id="e-amount" step="0.01" placeholder="0.00"></div>
+          </div>
+          <div class="form-group"><label>البيان / الوصف التفصيلي</label><input type="text" id="e-desc" placeholder="شراء وتعبئة..."></div>
+          <div class="form-group"><label>ملاحظات</label><input type="text" id="e-notes" placeholder="ملاحظات الحفظ..."></div>
+          <button class="btn-action" style="background: var(--amber);" onclick="window.addExpense()">💾 ترحيل وحفظ المصروف</button>
+        </div>
+      </section>
+
+      <section id="pg-ledger" class="page-section">
+        <div class="auth-title">📒 دفتر الحركات الشامل الحالي</div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>نوع الحركة</th>
+                <th>البيان والوصف</th>
+                <th>وارد / أمتار</th>
+                <th>منصرف / مصروف</th>
+                <th>الرصيد المتاح</th>
+                <th>الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-rows">
+              </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pg-report" class="page-section">
+        <div class="auth-title">📊 قسم التقارير المتقدمة واستخراج البيانات</div>
+        <div class="auth-card" style="max-width: 100%; margin-bottom: 25px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; align-items: end;">
+            <div class="form-group"><label>من تاريخ</label><input type="date" id="rep-from"></div>
+            <div class="form-group"><label>إلى تاريخ</label><input type="date" id="rep-to"></div>
+            <div class="form-group"><label>تصفية بحسب النوع</label>
+              <select id="rep-filter-type">
+                <option value="all">📁 جميع الحركات والعمليات</option>
+                <option value="meter">📏 سندات الأمتار فقط</option>
+                <option value="custody">📥📤 حركات العهد المباشرة</option>
+                <option value="expense">💸 المصروفات التشغيلية فقط</option>
+              </select>
+            </div>
+            <button class="btn-action" onclick="window.generateReport()" style="margin-bottom: 20px;">🔍 عرض التقرير المفرز</button>
+          </div>
+          <div style="display: flex; gap: 15px; margin-top: 15px;" class="export-only">
+            <button class="btn-action" onclick="window.exportExcelFull()" style="background: #10b981;">📊 تصدير لملف Excel كامل</button>
+            <button class="btn-action" onclick="window.exportExcelBrief()" style="background: #6b7280;">📋 تصدير كشف مختصر (الداشبورد فقط)</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table id="report-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>المرجع</th>
+                <th>الموظف</th>
+                <th>نوع الحركة</th>
+                <th>البيان والوصف</th>
+                <th>وارد / أمتار</th>
+                <th>منصرف / مصروف</th>
+              </tr>
+            </thead>
+            <tbody id="report-rows">
+              </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pg-shifts" class="page-section">
+        <div id="shift-employee-view" class="auth-card" style="max-width: 600px; margin: 0 auto;">
+          <div class="auth-title">🔒 نموذج تقفيل فترة العهدة والوردية الحالية</div>
+          <div class="form-group">
+            <label>الرصيد الدفتري الحالي المتوقع في النظام (ريال)</label>
+            <input type="number" id="shift-book-balance" readonly style="background: var(--bg-main); font-weight: bold; color: var(--primary);">
+          </div>
+          <div class="form-group">
+            <label style="color: var(--primary); font-weight: bold;">💸 أدخل المبلغ النقدي الفعلي الموجود بيدك الآن في الدرج (ريال)</label>
+            <input type="number" id="shift-actual-balance" step="0.01" placeholder="0.00" oninput="window.calculateShiftVariance()" style="border: 2px solid var(--primary); background: #fff; color: #000;">
+          </div>
+          <div class="form-group">
+            <label>الفارق المحتسب (عجز / زيادة)</label>
+            <input type="number" id="shift-variance" readonly style="background: var(--bg-main); font-weight: bold;">
+          </div>
+          <div class="form-group">
+            <label>تبرير وملاحظات الفروقات (إن وُجدت)</label>
+            <input type="text" id="shift-notes" placeholder="اكتب ملاحظاتك بخصوص هذا الإقفال...">
+          </div>
+          <button class="btn-action btn-danger" onclick="window.submitShiftClosure()">🔒 إرسال طلب إقفال الوردية الحالية وتجميد الحركات</button>
+        </div>
+
+        <div id="shift-admin-view" class="hidden" style="margin-top: 40px;">
+          <div class="auth-title">📊 لوحة رقابة واعتماد إقفالات فترات العهدة للعمال (مباشر)</div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>وقت الإغلاق</th>
+                  <th>اسم الموظف</th>
+                  <th>الرصيد الدفتري</th>
+                  <th>الجرد الفعلي المسلّم</th>
+                  <th>الفارق المحتسب</th>
+                  <th>الملاحظات والتبرير</th>
+                  <th>حالة الاعتماد</th>
+                </tr>
+              </thead>
+              <tbody id="admin-shifts-rows">
+                </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pg-users" class="page-section">
+        <div class="auth-card" style="max-width: 100%;">
+          <div class="auth-title">👥 إضافة مستخدم جديد وتحديد صلاحياته الحصرية</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div class="form-group"><label>البريد الإلكتروني</label><input type="email" id="new-email" placeholder="user@company.com"></div>
+            <div class="form-group"><label>كلمة المرور للمستخدم</label><input type="password" id="new-password" placeholder="6 أحرف أو أرقام على الأقل"></div>
+            <div class="form-group"><label>الاسم الكامل للموظف</label><input type="text" id="new-name" placeholder="مثال: أحمد علي"></div>
+            <div class="form-group" id="admin-confirm-pass-wrap">
+              <label>تأكيد كلمة مرورك الحالية (كمدير)</label>
+              <input type="password" id="current-pass-for-add" placeholder="مطلوب لإجراءات الأمان للأعضاء">
+            </div>
+          </div>
+          
+          <div style="margin: 15px 0;"><label style="font-size:0.85rem; color:var(--text-muted);">🛡️ حدد الصفحات المسموح لهذا الموظف بفتحها والعمل عليها:</label></div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px;">
+            <label><input type="checkbox" class="perm-check" value="pg-dash"> الرئيسية</label>
+            <label><input type="checkbox" class="perm-check" value="pg-meters"> سندات الأمتار</label>
+            <label><input type="checkbox" class="perm-check" value="pg-custody"> العهدة</label>
+            <label><input type="checkbox" class="perm-check" value="pg-expense"> المصروفات</label>
+            <label><input type="checkbox" class="perm-check" value="pg-ledger"> دفتر الحركات</label>
+            <label><input type="checkbox" class="perm-check" value="pg-report"> التقارير</label>
+            <label><input type="checkbox" class="perm-check" value="pg-shifts"> إقفال الوردية</label>
+          </div>
+          <button id="add-user-btn" class="btn-action" onclick="window.addUser()">➕ إنشاء المستخدم وتخصيص صلاحياته</button>
+        </div>
+
+        <div class="auth-title" style="margin-top: 30px;">👥 قائمة الموظفين الحاليين بالمنظومة</div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم الكامل</th>
+                <th>البريد الإلكتروني</th>
+                <th>طبيعة الدور الحالي</th>
+                <th>الصفحات والصلاحيات النشطة له</th>
+                <th>حذف الحساب</th>
+              </tr>
+            </thead>
+            <tbody id="users-list"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pg-settings" class="page-section">
+        <div class="auth-card">
+          <div class="auth-title">⚙️ إعدادات النظام العامة لعام 2026</div>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">نظام رقابة العهدة والسندات التشغيلية مربوط سحابياً بالوقت الفعلي.</p>
+          <div class="form-group">
+            <label>سعر المتر الافتراضي المحتسب (ريال)</label>
+            <input type="number" value="14" readonly style="background: var(--bg-main); font-weight: bold;">
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div id="confirm-mo" class="modal-overlay">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 15px; color: #fff;">⚠️ تأكيد حذف الحركة نهائياً؟</h3>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">هل أنت متأكد تماماً من رغبتك في مسح هذا السند؟ هذا الإجراء لا يمكن التراجع عنه برمجياً.</p>
+    <div style="display: flex; gap: 10px;">
+      <button id="confirm-del-btn" class="btn-action btn-danger" style="flex: 1;">نعم، حذف نهائي</button>
+      <button class="btn-action" onclick="window.closeMo('confirm-mo')" style="background: var(--bg-input); flex: 1;">إلغاء الأمر</button>
+    </div>
+  </div>
+</div>
+
+<div id="edit-mo" class="modal-overlay">
+  <div class="modal-box" style="max-width: 550px;">
+    <h3 style="margin-bottom: 20px; color: #fff;">✏️ تعديل بيانات السند الحالي</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+      <div class="form-group"><label>التاريخ</label><input type="date" id="ed-date"></div>
+      <div class="form-group"><label>المرجع/السند</label><input type="text" id="ed-ref"></div>
+      <div class="form-group" style="grid-column: span 2;"><label>البيان / الوصف</label><input type="text" id="ed-desc"></div>
+      <div class="form-group"><label>الوارد (المدين)</label><input type="number" id="ed-deb" step="0.01"></div>
+      <div class="form-group"><label>المنصرف (الدائن)</label><input type="number" id="ed-crd" step="0.01"></div>
+      <div class="form-group" style="grid-column: span 2;"><label>الأمتار</label><input type="number" id="ed-met" step="0.01"></div>
+    </div>
+    <div class="form-group"><label>ملاحظات التعديل</label><input type="text" id="ed-notes"></div>
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button class="btn-action" onclick="window.saveEdit()" style="background: var(--green); flex: 1;">💾 حفظ التعديلات الحالية</button>
+      <button class="btn-action" onclick="window.closeMo('edit-mo')" style="background: var(--bg-input); flex: 1;">إلغاء والتراجع</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, query, orderBy, onSnapshot, setDoc, getDoc, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAcG4GVkM2RjeQoFXCxiQrRUcdlYHSwKm8",
+  authDomain: "ohdah-app-47826.firebaseapp.com",
+  projectId: "ohdah-app-47826",
+  storageBucket: "ohdah-app-47826.firebasestorage.app",
+  messagingSenderId: "244828328975",
+  appId: "1:244828328975:web:662f5eaabb819e0c507f7a"
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+const METER_PRICE = 14;
+const EL = {fuel:'⛽ وقود',food:'🍱 وجبات',water:'💧 مياه',tools:'🔧 أدوات',trans:'🚗 نقل',other:'📦 أخرى'};
+const TL = {meter:'📏 أمتار',custody_r:'📥 استلام',custody_d:'📤 تسليم',expense:'💸 مصروف'};
+
+const ALL_PAGES = [
+  { id:'pg-dash',    label:'🏠 الصفحة الرئيسية', icon:'🏠' },
+  { id:'pg-meters',  label:'📏 سندات الأمتار',    icon:'📏' },
+  { id:'pg-custody', label:'🗂 العهدة',            icon:'🗂' },
+  { id:'pg-expense', label:'💸 المصروفات',          icon:'💸' },
+  { id:'pg-ledger',  label:'📒 دفتر الحركات',      icon:'📒' },
+  { id:'pg-report',  label:'📊 التقارير',           icon:'📊' },
+  { id:'pg-shifts',  label:'🔒 إقفال الوردية',     icon:'🔒' },
+  { id:'pg-users',   label:'👥 إدارة المستخدمين',  icon:'👥', adminOnly:true },
+  { id:'pg-settings',label:'⚙️ الإعدادات',         icon:'⚙️', adminOnly:true },
+];
+
+const DEFAULT_PERMS = {
+  admin:  ['pg-dash','pg-meters','pg-custody','pg-expense','pg-ledger','pg-report','pg-shifts','pg-users','pg-settings'],
+  editor: ['pg-meters','pg-custody','pg-expense','pg-shifts'],
+  viewer: ['pg-dash','pg-report'],
+};
+
+function getPagesForUser(userData) {
+  if (userData.role === 'admin') return DEFAULT_PERMS.admin;
+  if (userData.customPages && userData.customPages.length > 0) return userData.customPages;
+  return DEFAULT_PERMS[userData.role] || DEFAULT_PERMS.editor;
+}
+
+const PAGE_TITLES = {
+  'pg-dash':'الرئيسية','pg-meters':'سندات الأمتار','pg-custody':'العهدة',
+  'pg-expense':'المصروفات','pg-ledger':'دفتر الحركات','pg-report':'التقارير',
+  'pg-shifts':'إقفال الوردية','pg-users':'إدارة المستخدمين','pg-settings':'الإعدادات'
+};
+
+let currentUser = null;
+let currentRole = null;
+let currentPages = [];
+let DB_entries  = [];
+let unsubEntries = null;
+let unsubShifts = null;
+
+const fEN  = n => (n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fD   = d => { if(!d) return '—'; const p=d.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; };
+const set  = (id,v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
+
+// ══════════════════════════════════════════════
+// إدارة ومراقبة جلسة المستخدم (Auth State)
+// ══════════════════════════════════════════════
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    currentUser = user;
+    try {
+      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      if (userDoc.exists()) {
+        const data = userDoc.data();
+        if (data.deleted) { await signOut(auth); return; }
+        currentRole  = data.role || 'custom';
+        currentPages = getPagesForUser(data);
+        showApp(data.displayName || user.email.split('@')[0]);
+      } else {
+        const allUsers = await getDocs(collection(db, 'users'));
+        const hasAdmin = allUsers.docs.some(d => d.data().role === 'admin');
+        if (!hasAdmin) {
+          await setDoc(doc(db, 'users', user.uid), {
+            email: user.email, displayName: user.email.split('@')[0], role: 'admin', customPages: DEFAULT_PERMS.admin, createdAt: new Date().toISOString()
+          });
+          currentRole  = 'admin'; currentPages = DEFAULT_PERMS.admin;
+          showApp(user.email.split('@')[0]);
+        } else {
+          await signOut(auth); showLogin();
+          setTimeout(() => {
+            const errEl = document.getElementById('auth-error');
+            if (errEl) { errEl.textContent = 'حسابك غير مفعّل — تواصل مع مدير النظام'; errEl.classList.add('show'); }
+          }, 300);
+        }
+      }
+    } catch(e) { console.error(e); showLogin(); }
+  } else { showLogin(); }
+});
+
+window.doLogin = async function() {
+  const email = (document.getElementById('auth-email').value || '').trim();
+  const pass  = (document.getElementById('auth-password').value || '').trim();
+  const errEl = document.getElementById('auth-error');
+  errEl.classList.remove('show');
+  if (!email || !pass) { errEl.textContent = 'أدخل البريد الإلكتروني وكلمة المرور'; errEl.classList.add('show'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.textContent = 'جاري الدخول...'; btn.disabled = true;
+  try { await signInWithEmailAndPassword(auth, email, pass); } catch(e) {
+    btn.textContent = 'دخول'; btn.disabled = false;
+    errEl.textContent = 'البريد الإلكتروني أو كلمة المرور غير صحيحة'; errEl.classList.add('show');
+  }
+};
+
+window.doLogout = async function() {
+  if (!confirm('هل تريد تسجيل الخروج؟')) return;
+  if (unsubEntries) unsubEntries();
+  if (unsubShifts) unsubShifts();
+  await signOut(auth);
+  window.location.reload();
+};
+
+function showLogin() {
+  document.getElementById('auth-screen').classList.remove('hidden');
+  document.getElementById('app-wrap').classList.add('hidden');
+}
+
+function showApp(displayName) {
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app-wrap').classList.remove('hidden');
+  set('tb-username', displayName);
+  set('tb-role-lbl', currentRole === 'admin' ? 'مدير النظام' : 'محرر ومسؤول عهدة');
+  document.getElementById('tb-avatar').textContent = displayName.charAt(0).toUpperCase();
+  
+  buildSidebar();
+  subscribeToEntries();
+  if (currentRole === 'admin') { subscribeToAllShifts(); }
+  
+  const today = new Date().toISOString().split('T')[0];
+  ['m-date','c-date','e-date','rep-from','rep-to'].forEach(id => { const el=document.getElementById(id); if(el) el.value=today; });
+  document.getElementById('m-time').value = new Date().toTimeString().slice(0,5);
+  set('tb-date', new Date().toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}));
+}
+
+// ══════════════════════════════════════════════
+// بناء شريط التنقل الجانبي بحسب الصلاحية
+// ══════════════════════════════════════════════
+function buildSidebar() {
+  const sb = document.getElementById('app-sidebar');
+  sb.innerHTML = '';
+  ALL_PAGES.forEach(p => {
+    if (p.adminOnly && currentRole !== 'admin') return;
+    if (!currentPages.includes(p.id)) return;
+    const div = document.createElement('div');
+    div.className = 'sb-item';
+    div.setAttribute('data-page', p.id);
+    div.innerHTML = `<span>${p.icon}</span> <span>${p.label}</span>`;
+    div.onclick = () => showPage(div);
+    sb.appendChild(div);
+  });
+  const first = sb.querySelector('.sb-item');
+  if (first) showPage(first);
+}
+
+function showPage(element) {
+  document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.page-section').forEach(x => x.classList.remove('active'));
+  element.classList.add('active');
+  const pgId = element.getAttribute('data-page');
+  const target = document.getElementById(pgId);
+  if (target) target.classList.add('active');
+
+  if (pgId === 'pg-shifts') { configureShiftView(); }
+  if (pgId === 'pg-users') { renderUsersList(); }
+}
+window.switchPageFromBtn = function(pageId) {
+  const btn = document.querySelector(`.sb-item[data-page="${pageId}"]`);
+  if (btn) showPage(btn);
+};
+
+// ══════════════════════════════════════════════
+// جلب الحركات لحظياً مع الترتيب المتسلسل الصارم (الأقدم للأحدث)
+// ══════════════════════════════════════════════
+function subscribeToEntries() {
+  let q = query(collection(db, 'entries'));
+  if (currentRole !== 'admin') {
+    q = query(collection(db, 'entries'), where('createdBy', '==', currentUser.email));
+  }
+  unsubEntries = onSnapshot(q, (snapshot) => {
+    DB_entries = [];
+    snapshot.forEach(doc => { DB_entries.push({ id: doc.id, ...doc.data() }); });
+    
+    // الترتيب المتسلسل المحاسبي الصحيح: من الحركة الأولى (الأقدم) للأخيرة (الأحدث)
+    DB_entries.sort((a,b) => {
+      const dateComp = (a.date || '').localeCompare(b.date || '');
+      if (dateComp !== 0) return dateComp;
+      return (a.createdAt || '').localeCompare(b.createdAt || '');
+    });
+    
+    renderAll();
+  });
+}
+
+// ══════════════════════════════════════════════
+// عمليات معالجة الحسابات وعرض البيانات والداشبورد
+// ══════════════════════════════════════════════
+let globalNetBalance = 0;
+function renderAll() {
+  let totalRec = 0, totalSpent = 0;
+  const ledgerBody = document.getElementById('ledger-rows');
+  if (ledgerBody) ledgerBody.innerHTML = '';
+
+  let currentRunningBalance = 0;
+
+  DB_entries.forEach(e => {
+    totalRec += (e.deb || 0);
+    totalSpent += (e.crd || 0);
+    currentRunningBalance += (e.deb || 0) - (e.crd || 0);
+
+    if (ledgerBody) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${fD(e.date)}</td>
+        <td><span style="padding:4px 8px; border-radius:4px; font-size:0.75rem; background:var(--bg-input);">${TL[e.type] || e.type}</span></td>
+        <td><strong>${e.desc || ''}</strong><br><small style="color:var(--text-muted);">${e.notes || ''}</small></td>
+        <td class="td-bp">${e.deb > 0 ? fEN(e.deb) : (e.met > 0 ? e.met+' م' : '—')}</td>
+        <td class="td-bn">${e.crd > 0 ? fEN(e.crd) : '—'}</td>
+        <td style="font-weight:bold; color:${currentRunningBalance>=0?'var(--green)':'var(--red)'}">${fEN(currentRunningBalance)} ريال</td>
+        <td>
+          <button onclick="window.openEdit('${e.id}')" style="background:none; border:none; color:var(--primary); cursor:pointer; margin-left:8px;">✏️</button>
+          <button onclick="window.confirmDel('${e.id}')" style="background:none; border:none; color:var(--red); cursor:pointer;">🗑️</button>
+        </td>
+      `;
+      ledgerBody.appendChild(tr);
+    }
+  });
+
+  globalNetBalance = currentRunningBalance;
+  set('ds-received', fEN(totalRec) + ' ريال');
+  set('ds-spent', fEN(totalSpent) + ' ريال');
+  set('ds-net', fEN(globalNetBalance) + ' ريال');
+  const netEl = document.getElementById('ds-net');
+  if (netEl) netEl.style.color = globalNetBalance >= 0 ? 'var(--green)' : 'var(--red)';
+  
+  // بناء كشف التقارير الافتراضي
+  generateReport();
+}
+
+// ══════════════════════════════════════════════
+// إضافة حركات (أمتار / عهدة / مصروف)
+// ══════════════════════════════════════════════
+window.addMeter = async function() {
+  const date=document.getElementById('m-date').value; const ref=document.getElementById('m-ref').value.trim();
+  const plate=document.getElementById('m-plate').value.trim(); const meters=parseFloat(document.getElementById('m-meters').value);
+  const time=document.getElementById('m-time').value; const desc=document.getElementById('m-desc').value.trim();
+  const notes=document.getElementById('m-notes').value.trim();
+  if (!date || isNaN(meters) || meters<=0) { alert('⚠ أدخل البيانات المطلوبة بشكل صحيح'); return; }
+  const crd = +(meters * METER_PRICE).toFixed(2);
+  const noteFull = [plate?`لوحة: ${plate}`:'', time?`الوقت: ${time}`:'', notes].filter(Boolean).join(' | ');
+  await addDoc(collection(db, 'entries'), {
+    date, ref, met:meters, deb:0, crd, desc: desc || `قراءة أمتار — لوحة ${plate}`, notes:noteFull, type:'meter', createdBy:currentUser.email, createdByName:document.getElementById('tb-username').textContent, createdAt:new Date().toISOString()
+  });
+  clr('m');
+};
+
+window.addCustody = async function() {
+  const date=document.getElementById('c-date').value; const ref=document.getElementById('c-ref').value.trim();
+  const amt=parseFloat(document.getElementById('c-amount').value); const desc=document.getElementById('c-desc').value.trim();
+  const notes=document.getElementById('c-notes').value.trim();
+  if (!date || isNaN(amt) || amt<=0) { alert('⚠ أدخل المبلغ والتاريخ'); return; }
+  const isR = window._cType !== 'd';
+  await addDoc(collection(db, 'entries'), {
+    date, ref, met:0, deb:isR?amt:0, crd:isR?0:amt, desc:desc||(isR?'استلام عهدة':'تسليم عهدة'), notes, type:isR?'custody_r':'custody_d', createdBy:currentUser.email, createdByName:document.getElementById('tb-username').textContent, createdAt:new Date().toISOString()
+  });
+  clr('c');
+};
+
+window.addExpense = async function() {
+  const date=document.getElementById('e-date').value; const ref=document.getElementById('e-ref').value.trim();
+  const amt=parseFloat(document.getElementById('e-amount').value); const desc=document.getElementById('e-desc').value.trim();
+  const notes=document.getElementById('e-notes').value.trim();
+  if (!date || isNaN(amt) || amt<=0) { alert('⚠ تحقق من تعبئة المبلغ والتاريخ'); return; }
+  const eType = window._eType || 'fuel';
+  let finalType = eType, lbl = EL[eType] || '📦 أخرى';
+  if (eType === 'custom') {
+    const cn = (document.getElementById('e-custom-type').value || '').trim();
+    if (!cn) { alert('⚠ أدخل اسم نوع المصروف المخصص'); return; }
+    lbl = '✏️ ' + cn; finalType = 'custom_' + cn;
+  }
+  await addDoc(collection(db, 'entries'), {
+    date, ref, met:0, deb:0, crd:amt, desc:desc||lbl, notes, type:'expense', et:finalType, etLabel:lbl, createdBy:currentUser.email, createdByName:document.getElementById('tb-username').textContent, createdAt:new Date().toISOString()
+  });
+  clr('e');
+};
+
+window.handleExpenseTypeChange = function(v) {
+  window._eType = v;
+  const cGrp = document.getElementById('e-custom-group');
+  if (cGrp) { if (v==='custom') cGrp.classList.remove('hidden'); else cGrp.classList.add('hidden'); }
+};
+
+function clr(prefix) {
+  ['ref','amount','meters','desc','notes','plate','custom-type'].forEach(k=>{ const el=document.getElementById(prefix+'-'+k); if(el) el.value=''; });
+  const today = new Date().toISOString().split('T')[0];
+  const dt=document.getElementById(prefix+'-date'); if(dt) dt.value=today;
+  alert('✅ تم الحفظ والترحيل للفايربيز بنجاح');
+}
+
+// ══════════════════════════════════════════════
+// النوافذ المنبثقة والمسح والتعديل
+// ══════════════════════════════════════════════
+window.closeMo = id => document.getElementById(id).classList.remove('open');
+window.confirmDel = id => { window._pendingDelId = id; document.getElementById('confirm-mo').classList.add('open'); };
+document.getElementById('confirm-del-btn').onclick = async () => {
+  await deleteDoc(doc(db, 'entries', window._pendingDelId));
+  closeMo('confirm-mo');
+};
+
+window.openEdit = id => {
+  const e = DB_entries.find(x => x.id === id); if(!e) return;
+  window._editId = id;
+  document.getElementById('ed-date').value=e.date||''; document.getElementById('ed-ref').value=e.ref||'';
+  document.getElementById('ed-desc').value=e.desc||''; document.getElementById('ed-deb').value=e.deb||0;
+  document.getElementById('ed-crd').value=e.crd||0; document.getElementById('ed-met').value=e.met||0;
+  document.getElementById('ed-notes').value=e.notes||'';
+  document.getElementById('edit-mo').classList.add('open');
+};
+window.saveEdit = async () => {
+  await updateDoc(doc(db, 'entries', window._editId), {
+    date: document.getElementById('ed-date').value, ref: document.getElementById('ed-ref').value,
+    desc: document.getElementById('ed-desc').value, deb: parseFloat(document.getElementById('ed-deb').value)||0,
+    crd: parseFloat(document.getElementById('ed-crd').value)||0, met: parseFloat(document.getElementById('ed-met').value)||0,
+    notes: document.getElementById('ed-notes').value
+  });
+  closeMo('edit-mo');
+};
+
+// ══════════════════════════════════════════════
+// قسم التقارير المتقدمة والفلترة المنظمة زمنياً
+// ══════════════════════════════════════════════
+let filteredEntriesReport = [];
+window.generateReport = function() {
+  const from = document.getElementById('rep-from').value;
+  const to = document.getElementById('rep-to').value;
+  const type = document.getElementById('rep-filter-type').value;
+  const tbody = document.getElementById('report-rows');
+  if(!tbody) return;
+  tbody.innerHTML = '';
+
+  filteredEntriesReport = DB_entries.filter(e => {
+    if (from && e.date < from) return false;
+    if (to && e.date > to) return false;
+    if (type !== 'all') {
+      if (type === 'custody' && !e.type.startsWith('custody')) return false;
+      if (type !== 'custody' && e.type !== type) return false;
+    }
+    return true;
+  });
+
+  filteredEntriesReport.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${fD(e.date)}</td>
+      <td>${e.ref || '—'}</td>
+      <td><small>${e.createdByName || e.createdBy || '—'}</small></td>
+      <td><span style="font-size:0.8rem; color:var(--text-muted);">${TL[e.type] || e.type}</span></td>
+      <td><strong>${e.desc || ''}</strong><br><small style="color:var(--text-muted);">${e.notes || ''}</small></td>
+      <td class="td-bp">${e.deb > 0 ? fEN(e.deb) : (e.met > 0 ? e.met+' م' : '—')}</td>
+      <td class="td-bn">${e.crd > 0 ? fEN(e.crd) : '—'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+};
+
+// ══════════════════════════════════════════════
+// محرك التصدير لملفات إكسل الاحترافية لعام 2026
+// ══════════════════════════════════════════════
+window.exportExcelFull = function() {
+  if (filteredEntriesReport.length === 0) { alert('❌ لا توجد بيانات في التقرير لتصديرها'); return; }
+  const data = [
+    ['كشف الحركات التفصيلي والشامل للمنظومة'],
+    ['التاريخ والوقت النظير:', new Date().toLocaleString('ar-SA')],
+    [],
+    ['التاريخ', 'المرجع', 'الموظف المسجل', 'نوع الحركة', 'البيان والوصف للعملية', 'المبالغ الواردة / الأمتار', 'المبالغ المصروفة']
+  ];
+  filteredEntriesReport.forEach(e => {
+    data.push([
+      fD(e.date), e.ref || '—', e.createdByName || e.createdBy, TL[e.type] || e.type,
+      e.desc + (e.notes ? ` (${e.notes})` : ''),
+      e.deb > 0 ? e.deb : (e.met > 0 ? e.met : 0), e.crd > 0 ? e.crd : 0
+    ]);
+  });
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, "كشف الحركات");
+  XLSX.writeFile(wb, `تقرير_العهدة_الشامل_${new Date().toISOString().split('T')[0]}.xlsx`);
+};
+
+// كشف التصدير المختصر الحصري للبطاقات الأساسية والملخص فقط بدون تفاصيل الجدول المشتتة
+window.exportExcelBrief = function() {
+  const rec = document.getElementById('ds-received').textContent;
+  const spent = document.getElementById('ds-spent').textContent;
+  const net = document.getElementById('ds-net').textContent;
+  
+  const data = [
+    ['📊 التقرير المختصر والملخص المالي العام'],
+    ['تاريخ الاستخراج:', new Date().toLocaleString('ar-SA')],
+    [],
+    ['الحساب والمؤشر المالي', 'القيمة الإجمالية'],
+    ['إجمالي المبالغ المستلمة (الواردة)', rec],
+    ['إجمالي المبالغ المسلّمة والمصروفة', spent],
+    ['صافي الرصيد المتاح حالياً بالخزينة', net]
+  ];
+  
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, "الملخص المالي المختصر");
+  XLSX.writeFile(wb, `الملخص_المالي_المختصر_${new Date().toISOString().split('T')[0]}.xlsx`);
+};
+
+// ══════════════════════════════════════════════
+// الميزة المطورة: إقفال الوردية والعهد اليومية الحية
+// ══════════════════════════════════════════════
+function configureShiftView() {
+  document.getElementById('shift-book-balance').value = globalNetBalance.toFixed(2);
+  calculateShiftVariance();
+
+  if (currentRole === 'admin') {
+    document.getElementById('shift-admin-view').classList.remove('hidden');
+  } else {
+    document.getElementById('shift-admin-view').classList.add('hidden');
+  }
+}
+
+window.calculateShiftVariance = function() {
+  const book = parseFloat(document.getElementById('shift-book-balance').value) || 0;
+  const actual = parseFloat(document.getElementById('shift-actual-balance').value) || 0;
+  const variance = actual - book;
+  const varInput = document.getElementById('shift-variance');
+  if(varInput) {
+    varInput.value = variance.toFixed(2);
+    if(variance < 0) varInput.style.color = 'var(--red)';
+    else if(variance > 0) varInput.style.color = 'var(--green)';
+    else varInput.style.color = 'var(--text-main)';
+  }
+};
+
+window.submitShiftClosure = async function() {
+  const book = parseFloat(document.getElementById('shift-book-balance').value) || 0;
+  const actual = document.getElementById('shift-actual-balance').value;
+  const variance = parseFloat(document.getElementById('shift-variance').value) || 0;
+  const notes = document.getElementById('shift-notes').value.trim();
+
+  if(actual === '') { alert('⚠ يرجى إدخال مبلغ الجرد الفعلي الموجود في عهدتك حالياً'); return; }
+
+  if(!confirm('هل أنت متأكد من ترحيل طلب الإقفال النهائي للوردية الحالية؟')) return;
+
+  try {
+    await addDoc(collection(db, 'shifts_closures'), {
+      employeeEmail: currentUser.email,
+      employeeName: document.getElementById('tb-username').textContent,
+      closureTime: new Date().toISOString(),
+      bookBalance: book,
+      actualBalance: parseFloat(actual),
+      variance: variance,
+      notes: notes,
+      status: 'pending_approval'
+    });
+
+    alert('🔒 تم إرسال تقفيل الوردية بنجاح إلى مدير النظام وجاري مراجعته.');
+    document.getElementById('shift-actual-balance').value = '';
+    document.getElementById('shift-notes').value = '';
+    switchPageFromBtn('pg-dash');
+  } catch(err) {
+    alert('❌ حدث خطأ أثناء إرسال بيانات الإقفال');
+  }
+};
+
+function subscribeToAllShifts() {
+  const q = query(collection(db, 'shifts_closures'), orderBy('closureTime', 'desc'));
+  unsubShifts = onSnapshot(q, (snapshot) => {
+    const tbody = document.getElementById('admin-shifts-rows');
+    if(!tbody) return;
+    tbody.innerHTML = '';
+
+    snapshot.forEach(docSnap => {
+      const s = docSnap.data();
+      const tr = document.createElement('tr');
+      const vColor = s.variance < 0 ? 'var(--red)' : (s.variance > 0 ? 'var(--green)' : 'var(--text-main)');
+      
+      tr.innerHTML = `
+        <td>${new Date(s.closureTime).toLocaleString('ar-SA')}</td>
+        <td><strong>${s.employeeName}</strong><br><small style="color:var(--text-muted);">${s.employeeEmail}</small></td>
+        <td>${fEN(s.bookBalance)} ريال</td>
+        <td style="font-weight:bold; color:var(--primary);">${fEN(s.actualBalance)} ريال</td>
+        <td style="font-weight:bold; color:${vColor};">${fEN(s.variance)} ريال</td>
+        <td><small>${s.notes || '—'}</small></td>
+        <td><span style="background:var(--amber); color:#000; padding:4px 8px; border-radius:4px; font-size:0.75rem; font-weight:bold;">⏳ معلّق للمطابقة</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+// ══════════════════════════════════════════════
+// إدارة المستخدمين والصلاحيات الحصرية
+// ══════════════════════════════════════════════
+window.addUser = async function() {
+  const email = (document.getElementById('new-email').value || '').trim();
+  const pass  = (document.getElementById('new-password').value || '').trim();
+  const name  = (document.getElementById('new-name').value || '').trim() || email.split('@')[0];
+  if (!email || !pass) { alert('⚠ أدخل البريد وكلمة المرور'); return; }
+  if (pass.length < 6)  { alert('⚠ كلمة المرور يجب أن تكون من 6 خانات على الأقل'); return; }
+
+  const customPages = [];
+  document.querySelectorAll('.perm-check:checked').forEach(cb => customPages.push(cb.value));
+  if (customPages.length === 0) { alert('⚠ يجب تفعيل خيار صفحة واحدة على الأقل للموظف'); return; }
+
+  const addBtn = document.getElementById('add-user-btn');
+  addBtn.textContent = 'جاري الحفظ بالمنظومة...'; addBtn.disabled = true;
+
+  const adminEmail = currentUser.email;
+  const adminPass  = (document.getElementById('current-pass-for-add')?.value || '').trim();
+
+  try {
+    const usersSnap = await getDocs(collection(db, 'users'));
+    let existingDoc = null;
+    usersSnap.forEach(d => { if ((d.data().email||'').toLowerCase() === email.toLowerCase()) existingDoc = { id: d.id, ...d.data() }; });
+
+    if (existingDoc) {
+      await updateDoc(doc(db, 'users', existingDoc.id), { deleted: false, active: true, displayName: name, role: 'custom', customPages, updatedAt: new Date().toISOString(), updatedBy: adminEmail });
+      alert(`✅ تم استعادة الموظف "${name}" بالصلاحيات الحصرية الجديدة`);
+    } else {
+      let newUid = null;
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        newUid = cred.user.uid;
+      } catch(createErr) {
+        if (createErr.code === 'auth/email-already-in-use') {
+          const existCred = await signInWithEmailAndPassword(auth, email, pass);
+          newUid = existCred.user.uid;
+        } else { throw createErr; }
+      }
+      await setDoc(doc(db, 'users', newUid), { email, displayName: name, role: 'custom', customPages, active: true, deleted: false, createdAt: new Date().toISOString(), createdBy: adminEmail });
+      if (adminPass) { await signInWithEmailAndPassword(auth, adminEmail, adminPass).catch(()=>{}); }
+      alert(`✅ تم إضافة الحساب المخصص للموظف "${name}" بنجاح`);
+    }
+    ['new-email','new-password','new-name','current-pass-for-add'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+    document.querySelectorAll('.perm-check').forEach(cb => cb.checked = false);
+    renderUsersList();
+  } catch(e) { alert('❌ حدث خطأ، يرجى التحقق من المدخلات وكلمة مرور المدير الحالية'); }
+  addBtn.textContent = '➕ إنشاء المستخدم وتخصيص صلاحياته'; addBtn.disabled = false;
+};
+
+window.renderUsersList = async function() {
+  const el = document.getElementById('users-list'); if (!el) return;
+  el.innerHTML = '<tr><td colspan="5" style="text-align:center;">جاري جلب قائمة الموظفين...</td></tr>';
+  try {
+    const snap = await getDocs(collection(db, 'users'));
+    el.innerHTML = '';
+    snap.forEach(docSnap => {
+      const u = docSnap.data();
+      if(u.deleted) return;
+      const tr = document.createElement('tr');
+      const pgs = u.customPages || DEFAULT_PERMS[u.role] || [];
+      const pgsLabels = pgs.map(p => PAGE_TITLES[p] || p).join(' ، ');
+      tr.innerHTML = `
+        <td><strong>${u.displayName || '—'}</strong></td>
+        <td>${u.email}</td>
+        <td><span style="color:var(--primary); font-weight:bold;">${u.role==='admin'?'مدير عام بالنظام':'موظف صلاحيات مخصصة'}</span></td>
+        <td style="font-size:0.8rem; color:var(--text-muted); max-width:250px; overflow:hidden; text-overflow:ellipsis;">${pgsLabels}</td>
+        <td><button onclick="window.deleteUserSoft('${docSnap.id}')" style="background:none; border:none; color:var(--red); cursor:pointer; font-weight:bold;">🗑️ إلغاء تفعيل</button></td>
+      `;
+      el.appendChild(tr);
+    });
+  } catch(err) { console.error(err); }
+};
+
+window.deleteUserSoft = async function(userId) {
+  if(!confirm('هل تريد إلغاء تفعيل حساب هذا الموظف وحجبه عن النظام؟')) return;
+  await updateDoc(doc(db, 'users', userId), { deleted: true, active: false });
+  renderUsersList();
+};
+</script>
+
+</body>
+</html>
